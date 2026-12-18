@@ -20,6 +20,8 @@ const auth = { hash: '', stamp: '0', setupUsed: '' };
 
 if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is required'); process.exit(1); }
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+// انقطاع اتصال خامل بقاعدة البيانات (عند نوم Neon) لا يجوز أن يُسقط الخادم.
+pool.on('error', (e) => console.error('pg idle client error:', e.message));
 
 /* ---------- التخزين: Neon Object Storage (S3) أو القرص المحلي للتجربة ---------- */
 const BUCKET = process.env.STORAGE_BUCKET || '';
@@ -330,5 +332,9 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'حدث خطأ في الخادم. حاول مرة أخرى.' });
 });
 
-initDb().then(() => app.listen(PORT, () => console.log(`listening on ${PORT} · storage=${storage.kind} · login=${canLogin() ? 'on' : 'off'} · setup=${canSetup() ? 'open' : 'closed'}`)))
+// الخدمة المجانية تنام بعد ربع ساعة بلا زيارات ولا تستيقظ بثبات، فيزور الخادم عنوانه العام كل عشر دقائق ليبقى مستيقظاً.
+const SELF_URL = process.env.KEEPALIVE_URL || process.env.RENDER_EXTERNAL_URL || '';
+if (SELF_URL) setInterval(() => { fetch(SELF_URL.replace(/\/$/, '') + '/healthz').then((r) => { if (!r.ok) console.error('keepalive status', r.status); }).catch((e) => console.error('keepalive failed:', e.message)); }, 10 * 60 * 1000);
+
+initDb().then(() => app.listen(PORT, () => console.log(`listening on ${PORT} · storage=${storage.kind} · login=${canLogin() ? 'on' : 'off'} · setup=${canSetup() ? 'open' : 'closed'} · keepalive=${SELF_URL ? 'on' : 'off'}`)))
   .catch((e) => { console.error('startup failed', e); process.exit(1); });
