@@ -111,9 +111,8 @@ const canLogin = () => !!(auth.hash || ADMIN_PASSWORD);
 const canSetup = () => !!SETUP_CODE && sha(SETUP_CODE) !== auth.setupUsed;
 function weakPw(pw) {
   pw = String(pw ?? '');
-  if (pw.length < 10) return 'كلمة المرور قصيرة. اجعلها عشرة أحرف على الأقل.';
+  if (pw.length < 4) return 'كلمة المرور قصيرة. اجعلها أربعة أحرف أو أرقام على الأقل.';
   if (pw.length > 200) return 'كلمة المرور أطول من المسموح.';
-  if (/^\d+$/.test(pw)) return 'لا تجعل كلمة المرور أرقاماً فقط، كرقم جوال. أضف حروفاً أو كلمات.';
   return '';
 }
 async function savePw(pw) { auth.hash = hashPw(pw); auth.stamp = String(Date.now()); await setSetting('pw_hash', auth.hash); await setSetting('pw_stamp', auth.stamp); }
