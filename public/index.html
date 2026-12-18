@@ -109,6 +109,7 @@
     <h3 id="loginTitle">دخول المالك</h3>
     <div class="field"><label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password"></div>
     <div class="err" id="loginErr" role="alert"></div>
+    <p class="hint"><button type="button" class="linkbtn" id="setupLink" hidden>تعيين كلمة المرور لأول مرة، أو نسيتها</button></p>
     <div class="actions">
       <button class="btn primary" type="submit" id="loginBtn">دخول</button>
       <button class="btn" type="button" id="loginCancel">إلغاء</button>
@@ -121,10 +122,28 @@
     <h3 id="setTitle">من يرى المنصة؟</h3>
     <label class="check"><input type="radio" name="mode" id="modePrivate" value="private"><span>خاصة بي<small>لا يرى أحد شيئاً إلا بعد الدخول بكلمة المرور.</small></span></label>
     <label class="check"><input type="radio" name="mode" id="modePublic" value="public"><span>عامة للزوار<small>يتصفح الزوار المواد غير الخاصة، وتنفرد أنت بالإضافة والتعديل.</small></span></label>
+    <p class="hint"><button type="button" class="linkbtn" id="changePwBtn">تغيير كلمة المرور</button></p>
     <div class="err" id="setErr" role="alert"></div>
     <div class="actions">
       <button class="btn primary" type="submit">حفظ</button>
       <button class="btn" type="button" id="setCancel">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pwDialog" class="small" aria-labelledby="pwTitle">
+  <form class="dlg" id="pwForm" novalidate>
+    <h3 id="pwTitle">تعيين كلمة المرور</h3>
+    <div class="field" id="pwCodeWrap"><label for="pwCode">رمز التعيين</label><input id="pwCode" type="text" dir="ltr" autocomplete="off">
+      <span class="hint">رمز لمرة واحدة يبطل بعد استعماله.</span></div>
+    <div class="field" id="pwCurWrap"><label for="pwCur">كلمة المرور الحالية</label><input id="pwCur" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="pwNew">كلمة المرور الجديدة</label><input id="pwNew" type="password" autocomplete="new-password">
+      <span class="hint">عشرة أحرف على الأقل، وليست أرقاماً فقط.</span></div>
+    <div class="field"><label for="pwNew2">أعد كتابتها</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="pwErr" role="alert"></div>
+    <div class="actions">
+      <button class="btn primary" type="submit" id="pwSave">حفظ كلمة المرور</button>
+      <button class="btn" type="button" id="pwCancel">إلغاء</button>
     </div>
   </form>
 </dialog>

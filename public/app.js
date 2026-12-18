@@ -161,7 +161,34 @@ async function boot() {
   loaded = true; $('gate').hidden = true; $('app').hidden = false;
   const h = location.hash.replace('#', ''); view = VIEWS[h] || 'all'; render();
 }
-function openLogin() { $('pw').value = ''; $('loginErr').textContent = me.canLogin ? '' : 'لم تُضبط كلمة مرور المالك في إعدادات الاستضافة بعد.'; $('login').showModal(); $('pw').focus(); }
+function openLogin() {
+  if (!me.canLogin && me.canSetup) return openPw('setup');
+  $('pw').value = ''; $('loginErr').textContent = me.canLogin ? '' : 'لم تُعيَّن كلمة مرور المالك بعد، ويلزم رمز تعيين جديد.';
+  $('setupLink').hidden = !me.canSetup; $('login').showModal(); $('pw').focus();
+}
+let pwMode = 'setup';
+function openPw(mode) {
+  pwMode = mode; for (const d of ['login', 'settings']) if ($(d).open) $(d).close();
+  $('pwTitle').textContent = mode === 'setup' ? 'تعيين كلمة مرور المالك' : 'تغيير كلمة المرور';
+  $('pwCodeWrap').hidden = mode !== 'setup'; $('pwCurWrap').hidden = mode !== 'change';
+  for (const f of ['pwCode', 'pwCur', 'pwNew', 'pwNew2']) $(f).value = '';
+  $('pwErr').textContent = ''; $('pwDialog').showModal(); $(mode === 'setup' ? 'pwCode' : 'pwCur').focus();
+}
+$('setupLink').onclick = () => openPw('setup');
+$('changePwBtn').onclick = () => openPw('change');
+$('pwCancel').onclick = () => $('pwDialog').close();
+$('pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if ($('pwNew').value !== $('pwNew2').value) { $('pwErr').textContent = 'الكلمتان غير متطابقتين.'; $('pwNew2').focus(); return; }
+  $('pwSave').disabled = true; $('pwErr').textContent = '';
+  try {
+    if (pwMode === 'setup') await api('POST', '/api/setup', { code: $('pwCode').value.trim(), password: $('pwNew').value });
+    else await api('POST', '/api/password', { current: $('pwCur').value, password: $('pwNew').value });
+    for (const f of ['pwCode', 'pwCur', 'pwNew', 'pwNew2']) $(f).value = '';
+    $('pwDialog').close(); loaded = false; await boot();
+  } catch (err) { $('pwErr').textContent = err.message; }
+  $('pwSave').disabled = false;
+});
 $('loginLink').onclick = openLogin;
 $('loginCancel').onclick = () => $('login').close();
 $('loginForm').addEventListener('submit', async (e) => {

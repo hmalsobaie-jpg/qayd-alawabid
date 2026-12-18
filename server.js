@@ -13,6 +13,10 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const MAX_UPLOAD = (parseInt(process.env.MAX_UPLOAD_MB, 10) || 150) * 1024 * 1024;
 const SESSION_DAYS = 30;
+const SETUP_CODE = process.env.SETUP_CODE || '';
+const sha = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
+// كلمة مرور المالك تُحفظ مجزّأة في قاعدة البيانات؛ يضبطها المالك من الموقع نفسه برمز تعيين لمرة واحدة.
+const auth = { hash: '', stamp: '0', setupUsed: '' };
 
 if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is required'); process.exit(1); }
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
@@ -73,6 +77,7 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text NOT NULL)`);
   await pool.query(`INSERT INTO settings(key,value) VALUES('mode','private') ON CONFLICT DO NOTHING`);
   const seeded = await pool.query(`INSERT INTO settings(key,value) VALUES('seeded','1') ON CONFLICT DO NOTHING RETURNING key`);
+  await loadAuth();
   if (seeded.rowCount) {
     const seeds = [
       ['note', 'طريقة التقييد (مثال يمكن حذفه)', '', 'القصائد: اكتب كل بيت في سطر، وافصل بين الشطرين بعلامة النجمة * ليظهر البيت على شطرين.\nالصوتيات والمرئيات: الصق رابط يوتيوب ليعمل المشغل داخل المنصة، أو ارفع ملفاً صوتياً من جهازك.\nالمقالات: الصق الرابط واكتب ملخصاً أو مقتطفاً يذكّرك بسبب حفظه.\nالوسوم تجمع المتشابه عبر الأقسام، والنجمة تميّز المفضلة، وخيار «مادة خاصة» يحجب المادة عن الزوار.', ['مثال'], false],
@@ -91,6 +96,27 @@ const toItem = (r) => ({
   audio: r.audio_key ? { name: r.audio_name, type: r.audio_type, size: Number(r.audio_size) } : null,
   createdAt: new Date(r.created_at).getTime(), updatedAt: new Date(r.updated_at).getTime(),
 });
+async function loadAuth() {
+  const r = await pool.query(`SELECT key,value FROM settings WHERE key IN ('pw_hash','pw_stamp','setup_used')`);
+  for (const { key, value } of r.rows) { if (key === 'pw_hash') auth.hash = value; if (key === 'pw_stamp') auth.stamp = value; if (key === 'setup_used') auth.setupUsed = value; }
+}
+const setSetting = (k, v) => pool.query(`INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2`, [k, v]);
+function hashPw(pw) { const salt = crypto.randomBytes(16); return `scrypt$${salt.toString('hex')}$${crypto.scryptSync(String(pw), salt, 64).toString('hex')}`; }
+function checkPw(pw) {
+  if (auth.hash) { const [, salt, h] = auth.hash.split('$'); const a = crypto.scryptSync(String(pw), Buffer.from(salt, 'hex'), 64), b = Buffer.from(h, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); }
+  if (ADMIN_PASSWORD) return crypto.timingSafeEqual(Buffer.from(sha(pw)), Buffer.from(sha(ADMIN_PASSWORD)));
+  return false;
+}
+const canLogin = () => !!(auth.hash || ADMIN_PASSWORD);
+const canSetup = () => !!SETUP_CODE && sha(SETUP_CODE) !== auth.setupUsed;
+function weakPw(pw) {
+  pw = String(pw ?? '');
+  if (pw.length < 10) return 'كلمة المرور قصيرة. اجعلها عشرة أحرف على الأقل.';
+  if (pw.length > 200) return 'كلمة المرور أطول من المسموح.';
+  if (/^\d+$/.test(pw)) return 'لا تجعل كلمة المرور أرقاماً فقط، كرقم جوال. أضف حروفاً أو كلمات.';
+  return '';
+}
+async function savePw(pw) { auth.hash = hashPw(pw); auth.stamp = String(Date.now()); await setSetting('pw_hash', auth.hash); await setSetting('pw_stamp', auth.stamp); }
 const getMode = async () => (await pool.query(`SELECT value FROM settings WHERE key='mode'`)).rows[0]?.value === 'public' ? 'public' : 'private';
 const isUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s || '');
 
@@ -99,7 +125,7 @@ const sign = (v) => crypto.createHmac('sha256', SESSION_SECRET).update(v).digest
 function isOwner(req) {
   const m = /(?:^|;\s*)qs=([^;]+)/.exec(req.headers.cookie || ''); if (!m) return false;
   const [exp, sig] = decodeURIComponent(m[1]).split('.'); if (!exp || !sig) return false;
-  const good = sign(exp); if (sig.length !== good.length) return false;
+  const good = sign(`${exp}|${auth.stamp}`); if (sig.length !== good.length) return false;
   return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good)) && Number(exp) > Date.now();
 }
 const cookie = (req, val, maxAge) => `qs=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${req.secure ? '; Secure' : ''}`;
@@ -129,17 +155,39 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const owner = (req, res, next) => (isOwner(req) ? next() : res.status(401).json({ error: 'هذا الإجراء للمالك فقط. سجّل الدخول أولاً.' }));
 
 app.get('/healthz', (req, res) => res.send('ok'));
-app.get('/api/me', wrap(async (req, res) => res.json({ owner: isOwner(req), mode: await getMode(), canLogin: !!ADMIN_PASSWORD, maxUploadMb: MAX_UPLOAD / 1048576 })));
+app.get('/api/me', wrap(async (req, res) => res.json({ owner: isOwner(req), mode: await getMode(), canLogin: canLogin(), canSetup: canSetup(), maxUploadMb: MAX_UPLOAD / 1048576 })));
 
 app.post('/api/login', (req, res) => {
-  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'لم تُضبط كلمة مرور المالك بعد (المتغير ADMIN_PASSWORD في إعدادات الاستضافة).' });
+  if (!canLogin()) return res.status(503).json({ error: 'لم تُعيَّن كلمة مرور المالك بعد.' });
   if (tooMany(req.ip)) return res.status(429).json({ error: 'محاولات كثيرة. انتظر ربع ساعة ثم حاول مجدداً.' });
-  const h = (s) => crypto.createHash('sha256').update(String(s)).digest();
-  if (!crypto.timingSafeEqual(h(req.body?.password ?? ''), h(ADMIN_PASSWORD))) return res.status(401).json({ error: 'كلمة المرور غير صحيحة.' });
+  if (!checkPw(req.body?.password ?? '')) return res.status(401).json({ error: 'كلمة المرور غير صحيحة.' });
   attempts.delete(req.ip);
-  const exp = String(Date.now() + SESSION_DAYS * 864e5);
-  res.set('Set-Cookie', cookie(req, encodeURIComponent(`${exp}.${sign(exp)}`), SESSION_DAYS * 86400)).json({ ok: true });
+  issue(req, res).json({ ok: true });
 });
+function issue(req, res) {
+  const exp = String(Date.now() + SESSION_DAYS * 864e5);
+  return res.set('Set-Cookie', cookie(req, encodeURIComponent(`${exp}.${sign(`${exp}|${auth.stamp}`)}`), SESSION_DAYS * 86400));
+}
+// تعيين كلمة المرور أول مرة أو عند نسيانها: برمز تعيين يُستعمل مرة واحدة ثم يبطل.
+app.post('/api/setup', wrap(async (req, res) => {
+  if (!canSetup()) return res.status(403).json({ error: 'تعيين كلمة المرور غير متاح الآن. يلزم رمز تعيين جديد.' });
+  if (tooMany(req.ip)) return res.status(429).json({ error: 'محاولات كثيرة. انتظر ربع ساعة ثم حاول مجدداً.' });
+  const a = Buffer.from(sha(req.body?.code ?? '')), b = Buffer.from(sha(SETUP_CODE));
+  if (!crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'رمز التعيين غير صحيح.' });
+  const weak = weakPw(req.body?.password); if (weak) return res.status(400).json({ error: weak });
+  await savePw(req.body.password);
+  auth.setupUsed = sha(SETUP_CODE); await setSetting('setup_used', auth.setupUsed);
+  attempts.delete(req.ip);
+  issue(req, res).json({ ok: true });
+}));
+app.post('/api/password', owner, wrap(async (req, res) => {
+  if (tooMany(req.ip)) return res.status(429).json({ error: 'محاولات كثيرة. انتظر ربع ساعة ثم حاول مجدداً.' });
+  if (!checkPw(req.body?.current ?? '')) return res.status(401).json({ error: 'كلمة المرور الحالية غير صحيحة.' });
+  const weak = weakPw(req.body?.password); if (weak) return res.status(400).json({ error: weak });
+  await savePw(req.body.password);
+  attempts.delete(req.ip);
+  issue(req, res).json({ ok: true });
+}));
 app.post('/api/logout', (req, res) => res.set('Set-Cookie', cookie(req, '', 0)).json({ ok: true }));
 
 app.put('/api/settings', owner, wrap(async (req, res) => {
@@ -271,5 +319,5 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'حدث خطأ في الخادم. حاول مرة أخرى.' });
 });
 
-initDb().then(() => app.listen(PORT, () => console.log(`listening on ${PORT} · storage=${storage.kind} · login=${ADMIN_PASSWORD ? 'on' : 'off'}`)))
+initDb().then(() => app.listen(PORT, () => console.log(`listening on ${PORT} · storage=${storage.kind} · login=${canLogin() ? 'on' : 'off'} · setup=${canSetup() ? 'open' : 'closed'}`)))
   .catch((e) => { console.error('startup failed', e); process.exit(1); });
