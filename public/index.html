@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قيد الأوابد الرقمية</title>
+<meta name="description" content="مختارات شخصية من الشعر الفصيح والنبطي والصوتيات والمقالات والفوائد.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div>
+    <h1 class="brand">قيد الأوابد<span>الرقمية</span></h1>
+    <p class="tagline">شوارد الشعر وما استُحسن من المسموع والمقروء، مقيّدة في موضع واحد.</p>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="الأقسام"></nav>
+  <button class="btn primary owner-only" id="addBtn" type="button">+ إضافة مادة</button>
+  <div class="foot">
+    <span id="modeNote"></span>
+    <button type="button" class="link owner-only" id="settingsBtn">الإعدادات</button>
+    <button type="button" class="link guest-only" id="loginLink">دخول المالك</button>
+    <button type="button" class="link owner-only" id="logoutBtn">تسجيل الخروج</button>
+  </div>
+</aside>
+<main class="main">
+  <div id="gate"><div class="empty" id="gateBox">جارٍ التحميل…</div></div>
+  <div id="app" class="main-in" hidden>
+    <section class="feature" id="feature" hidden>
+      <div class="eyebrow"><span>بيت من المختارات</span><button type="button" id="shuffle">بيت آخر</button></div>
+      <div class="poem" id="featurePoem" tabindex="0" role="button" aria-label="فتح القصيدة"></div>
+      <div class="by" id="featureBy"></div>
+    </section>
+    <div>
+      <div class="tools">
+        <input type="search" id="q" placeholder="ابحث في العناوين والنصوص والأسماء…" aria-label="بحث">
+        <button class="btn" type="button" id="favOnly" aria-pressed="false">★ المفضلة فقط</button>
+      </div>
+      <div class="tagrow" id="tagrow"></div>
+    </div>
+    <div class="notice" id="notice" hidden></div>
+    <div id="list"></div>
+  </div>
+</main>
+</div>
+
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form class="dlg" id="form" novalidate>
+    <h3 id="editorTitle">إضافة مادة</h3>
+    <div class="row2">
+      <div class="field"><label for="fType">القسم</label>
+        <select id="fType">
+          <option value="fasih">قصيدة فصيحة</option>
+          <option value="nabati">قصيدة نبطية</option>
+          <option value="media">صوتيات ومرئيات</option>
+          <option value="article">مقال</option>
+          <option value="note">فائدة أو متفرقات</option>
+        </select></div>
+      <div class="field" id="kindWrap"><label for="fKind">النوع</label>
+        <select id="fKind"><option>نشيد</option><option>شيلة</option><option>برنامج</option><option>محاضرة</option><option>بودكاست</option><option>تلاوة</option><option>أخرى</option></select></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="fTitle">العنوان</label><input id="fTitle" type="text" autocomplete="off"></div>
+      <div class="field"><label for="fAuthor" id="lAuthor">الشاعر</label><input id="fAuthor" type="text" autocomplete="off"></div>
+    </div>
+    <div class="field"><label for="fUrl" id="lUrl">الرابط (اختياري)</label><input id="fUrl" type="url" dir="ltr" placeholder="https://" autocomplete="off">
+      <span class="hint">روابط يوتيوب تُشغَّل داخل المنصة.</span></div>
+    <div class="field"><label for="fAudio">ملف صوتي من جهازك (اختياري)</label>
+      <input id="fAudio" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac">
+      <span class="hint" id="hAudio"></span>
+      <label class="check" id="rmWrap" hidden><input type="checkbox" id="fRemoveAudio"><span>إزالة الملف الحالي</span></label></div>
+    <div class="field"><label for="fBody" id="lBody">نص القصيدة</label>
+      <textarea id="fBody" class="versebox"></textarea>
+      <span class="hint" id="hBody">اكتب كل بيت في سطر، وافصل بين الشطرين بعلامة النجمة *</span></div>
+    <div class="field"><label for="fTags">الوسوم</label><input id="fTags" type="text" autocomplete="off" placeholder="حكمة، رثاء، فخر">
+      <span class="hint">افصل بينها بفاصلة</span></div>
+    <label class="check"><input type="checkbox" id="fPrivate"><span>مادة خاصة<small>لا تظهر للزوار حتى لو كانت المنصة عامة.</small></span></label>
+    <div class="err" id="fErr" role="alert"></div>
+    <div class="actions">
+      <button class="btn primary" type="submit" id="saveBtn">حفظ</button>
+      <button class="btn" type="button" id="cancelBtn">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="reader" aria-labelledby="rTitle">
+  <div class="dlg">
+    <h3 id="rTitle"></h3>
+    <div class="meta" id="rMeta"></div>
+    <div id="rPlayer"></div>
+    <div id="rBody"></div>
+    <div id="rLink"></div>
+    <div class="actions">
+      <button class="btn" type="button" id="rCopy">نسخ النص</button>
+      <button class="btn owner-only" type="button" id="rEdit">تعديل</button>
+      <button class="btn danger owner-only" type="button" id="rDel">حذف</button>
+      <span class="sp"></span>
+      <button class="btn" type="button" id="rClose">إغلاق</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="login" class="small" aria-labelledby="loginTitle">
+  <form class="dlg" id="loginForm" novalidate>
+    <h3 id="loginTitle">دخول المالك</h3>
+    <div class="field"><label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password"></div>
+    <div class="err" id="loginErr" role="alert"></div>
+    <div class="actions">
+      <button class="btn primary" type="submit" id="loginBtn">دخول</button>
+      <button class="btn" type="button" id="loginCancel">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings" class="small" aria-labelledby="setTitle">
+  <form class="dlg" id="setForm" novalidate>
+    <h3 id="setTitle">من يرى المنصة؟</h3>
+    <label class="check"><input type="radio" name="mode" id="modePrivate" value="private"><span>خاصة بي<small>لا يرى أحد شيئاً إلا بعد الدخول بكلمة المرور.</small></span></label>
+    <label class="check"><input type="radio" name="mode" id="modePublic" value="public"><span>عامة للزوار<small>يتصفح الزوار المواد غير الخاصة، وتنفرد أنت بالإضافة والتعديل.</small></span></label>
+    <div class="err" id="setErr" role="alert"></div>
+    <div class="actions">
+      <button class="btn primary" type="submit">حفظ</button>
+      <button class="btn" type="button" id="setCancel">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
