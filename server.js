@@ -310,7 +310,18 @@ app.get('/fonts.css', wrap(async (req, res) => {
       else { const o = await storage.get('site/fonts.css'); const parts = []; for await (const c of o.stream) parts.push(c); fontsCss = Buffer.concat(parts).toString('utf8'); }
     } catch (e) { fontsCss = ''; }
   }
-  res.type('text/css').set('Cache-Control', 'public, max-age=3600').send(fontsCss);
+  res.type('text/css').set('Cache-Control', 'no-cache').send(fontsCss);
+}));
+// المالك يرفع ملف الخطوط المضمّنة مرة واحدة من الإعدادات، فيُحفظ في التخزين الخاص.
+app.post('/api/site/fonts', owner, express.text({ type: 'text/css', limit: '3mb' }), wrap(async (req, res) => {
+  const css = typeof req.body === 'string' ? req.body.trim() : '';
+  const rest = css.replace(/@font-face\s*\{[^{}]*\}/g, '').trim();
+  if (!css || rest || /url\(\s*(?!data:font\/)/i.test(css) || /@import|expression\(/i.test(css))
+    return res.status(400).json({ error: 'الملف غير صالح. المطلوب ملف fonts.css الذي يحوي تعريفات الخطوط المضمّنة فقط.' });
+  const { Readable } = require('stream');
+  await storage.put('site/fonts.css', Readable.from([Buffer.from(css, 'utf8')]), 'text/css');
+  fontsCss = css;
+  res.json({ ok: true, faces: (css.match(/@font-face/g) || []).length });
 }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '5m' }));
 app.use((err, req, res, next) => {

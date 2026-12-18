@@ -201,6 +201,17 @@ $('logoutBtn').onclick = async () => { try { await api('POST', '/api/logout'); }
 
 $('settingsBtn').onclick = () => { $(me.mode === 'public' ? 'modePublic' : 'modePrivate').checked = true; $('setErr').textContent = ''; $('settings').showModal(); };
 $('setCancel').onclick = () => $('settings').close();
+$('fontsFile').addEventListener('change', async () => {
+  const f = $('fontsFile').files[0]; if (!f) return;
+  $('fontsHint').textContent = 'جارٍ رفع الخطوط…';
+  try {
+    const r = await fetch('/api/site/fonts', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'text/css' }, body: await f.text() });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'تعذّر رفع الخطوط.');
+    $('fontsHint').textContent = `تم حفظ ${d.faces} خطوط. أعد تحميل الصفحة لتظهر.`;
+  } catch (err) { $('fontsHint').textContent = err.message; }
+  $('fontsFile').value = '';
+});
 $('setForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   try { const r = await api('PUT', '/api/settings', { mode: $('modePublic').checked ? 'public' : 'private' }); me.mode = r.mode; renderRole(); $('settings').close(); }
