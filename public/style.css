@@ -115,3 +115,4 @@ dialog::backdrop{background:rgba(4,7,14,.7)}
 #reader .prose{white-space:pre-line;overflow-wrap:anywhere;margin:1rem 0;max-width:65ch}
 .main-in{display:flex;flex-direction:column;gap:2rem}
 .linkbtn{border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:.25em;padding:0}
+.player video{width:100%;max-height:70vh;display:block;border-radius:10px;background:#000}

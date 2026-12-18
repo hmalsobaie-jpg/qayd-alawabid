@@ -10,7 +10,7 @@ const VIEWS = { all: 'all', fasih: 'fasih', nabati: 'nabati', media: 'media', ar
 const HASH = { all: 'all', fasih: 'fasih', nabati: 'nabati', media: 'media', article: 'articles', note: 'notes' };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let me = { owner: false, mode: 'private', canLogin: false, maxUploadMb: 150 };
+let me = { owner: false, mode: 'private', canLogin: false, maxUploadMb: 300 };
 let items = [], loaded = false, view = 'all', q = '', favOnly = false, tag = '', editingId = null, readingId = null, featId = null;
 
 /* ---------- الاتصال بالخادم ---------- */
@@ -53,7 +53,9 @@ function yt(u) {
 const isAudioUrl = (u) => { try { return /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(new URL(u).pathname); } catch (e) { return false; } };
 function playerHtml(i) {
   const u = safeUrl(i.url); let out = '';
-  if (i.audio) out += `<div class="player"><audio controls preload="none" src="/media/${esc(i.id)}?v=${i.updatedAt}"></audio></div>`;
+  if (i.audio) out += /^video\//.test(i.audio.type)
+    ? `<div class="player"><video controls playsinline preload="metadata" src="/media/${esc(i.id)}?v=${i.updatedAt}#t=0.001"></video></div>`
+    : `<div class="player"><audio controls preload="none" src="/media/${esc(i.id)}?v=${i.updatedAt}"></audio></div>`;
   const y = u && yt(u);
   if (y) out += `<div class="player"><button type="button" class="yt" data-act="yt" data-embed="${esc(y.embed)}" aria-label="تشغيل المقطع">${y.thumb ? `<img loading="lazy" alt="" src="${esc(y.thumb)}">` : ''}<span class="play">▶</span></button></div>`;
   else if (u && isAudioUrl(u) && !i.audio) out += `<div class="player"><audio controls preload="none" src="${esc(u)}"></audio></div>`;
@@ -236,7 +238,7 @@ function openEditor(id) {
   $('fUrl').value = i?.url || ''; $('fBody').value = i?.body || ''; $('fTags').value = (i?.tags || []).join('، ');
   $('fPrivate').checked = !!i?.isPrivate; $('fAudio').value = ''; $('fRemoveAudio').checked = false;
   $('rmWrap').hidden = !i?.audio;
-  $('hAudio').textContent = i?.audio ? `الملف الحالي: ${i.audio.name} (${size(i.audio.size)}). اختيار ملف جديد يستبدله.` : `حتى ${me.maxUploadMb} ميغابايت. الصيغ: MP3، M4A، AAC، WAV، OGG، FLAC.`;
+  $('hAudio').textContent = i?.audio ? `الملف الحالي: ${i.audio.name} (${size(i.audio.size)}). اختيار ملف جديد يستبدله.` : `حتى ${me.maxUploadMb} ميغابايت. صوت: MP3، M4A، WAV، OGG. فيديو: MP4، MOV، WEBM.`;
   $('fErr').textContent = ''; $('saveBtn').disabled = false; $('saveBtn').textContent = 'حفظ';
   syncForm(); $('editor').showModal(); $('fTitle').focus();
 }
@@ -252,7 +254,7 @@ $('form').addEventListener('submit', async (e) => {
   if (!title) return bad('اكتب عنواناً للمادة.', $('fTitle'));
   if (url && !safeUrl(url)) return bad('الرابط يجب أن يبدأ بـ https://', $('fUrl'));
   if (TYPES[type].poem && !body) return bad('أضف نص القصيدة.', $('fBody'));
-  if (type === 'media' && !url && !hasAudio && !body) return bad('أضف رابطاً أو ملفاً صوتياً.', $('fUrl'));
+  if (type === 'media' && !url && !hasAudio && !body) return bad('أضف رابطاً أو ملفاً صوتياً أو مرئياً.', $('fUrl'));
   if (type === 'article' && !url && !body) return bad('أضف الرابط أو ملخصاً للمقال.', $('fUrl'));
   if (file && file.size > me.maxUploadMb * 1048576) return bad(`الملف أكبر من الحد المسموح (${me.maxUploadMb} ميغابايت).`, $('fAudio'));
   const data = { type, kind: type === 'media' ? $('fKind').value : '', title, author: $('fAuthor').value.trim(), url, body,

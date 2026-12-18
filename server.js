@@ -11,7 +11,7 @@ const Busboy = require('busboy');
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-const MAX_UPLOAD = (parseInt(process.env.MAX_UPLOAD_MB, 10) || 150) * 1024 * 1024;
+const MAX_UPLOAD = (parseInt(process.env.MAX_UPLOAD_MB, 10) || 300) * 1024 * 1024;
 const SESSION_DAYS = 30;
 const SETUP_CODE = process.env.SETUP_CODE || '';
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
@@ -239,7 +239,8 @@ app.delete('/api/items/:id', owner, wrap(async (req, res) => {
 }));
 
 /* ---------- الملفات الصوتية ---------- */
-const AUDIO = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.weba': 'audio/webm' };
+const AUDIO = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.weba': 'audio/webm',
+  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
 app.post('/api/items/:id/audio', owner, wrap(async (req, res) => {
   const id = req.params.id;
   if (!isUuid(id)) return res.status(404).json({ error: 'المادة غير موجودة.' });
@@ -252,7 +253,7 @@ app.post('/api/items/:id/audio', owner, wrap(async (req, res) => {
   bb.on('file', (field, stream, info) => {
     got = true;
     const name = path.basename(info.filename || 'audio').slice(0, 200), ext = path.extname(name).toLowerCase(), type = AUDIO[ext];
-    if (!type) { stream.resume(); return fail(415, 'صيغة الملف غير مدعومة. الصيغ المقبولة: MP3، M4A، AAC، WAV، OGG، FLAC.'); }
+    if (!type) { stream.resume(); return fail(415, 'صيغة الملف غير مدعومة. الصيغ المقبولة: MP3، M4A، AAC، WAV، OGG، FLAC للصوت، وMP4، MOV، WEBM للفيديو.'); }
     const key = `audio/${id}/${crypto.randomUUID()}${ext}`;
     let size = 0, cut = false;
     const counter = new Transform({ transform(c, enc, cb) { size += c.length; cb(null, c); } });
