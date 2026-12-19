@@ -74,7 +74,7 @@ function poemHtml(text, max) {
     const l = raw.trim();
     if (!l) { if (out && !out.endsWith('<div class="gap"></div>')) out += '<div class="gap"></div>'; continue; }
     if (max && n >= max) break; n++;
-    const p = l.split(SEP).filter(Boolean);
+    const p = (l.includes('*') ? l.split(/\s*\*+\s*/) : l.split(SEP)).filter(Boolean);
     out += p.length >= 2 ? `<div class="verse"><span>${esc(p[0])}</span><span>${esc(p.slice(1).join(' '))}</span></div>` : `<div class="verse single">${esc(l)}</div>`;
   }
   return out;
